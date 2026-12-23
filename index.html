@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure Folders · Update</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#141926;color:#ecebf2;font:14px/1.55 "Segoe UI",system-ui,sans-serif;padding:24px 16px}
+  main{max-width:640px;margin:0 auto;display:grid;gap:14px}
+  header{display:flex;align-items:center;gap:14px}
+  header svg{flex:none}
+  h1{font-size:22px}
+  h2{font-size:14px;color:#f2b544;margin-bottom:8px}
+  .sub{color:#93a0bd}
+  .card{background:#1a2131;border:1px solid #2c3650;border-radius:14px;padding:18px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .version{font-size:30px;font-weight:700}
+  .badge{border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600;background:#232c41;color:#93a0bd}
+  .badge.new{background:#f2b544;color:#1a1405}
+  .badge.ok{background:#3ddc97;color:#072014}
+  .notes{white-space:pre-wrap;margin:10px 0 16px;color:#b7c1da}
+  .btn{display:none;text-align:center;text-decoration:none;font-weight:600;border-radius:10px;padding:12px;
+       background:#f2b544;color:#1a1405;margin-top:8px}
+  .btn:hover{background:#ffc75e}
+  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn.alt{background:#232c41;color:#ecebf2;border:1px solid #333e5a}
+  ol{padding-left:20px;display:grid;gap:6px}
+  code{font:12px Consolas,monospace;color:#93a0bd;word-break:break-all;display:block;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#1e98d0" d="M4 11a4 4 0 0 1 4-4h11l5 5h16a4 4 0 0 1 4 4v3H4z"/>
+      <rect x="4" y="15" width="40" height="27" rx="5" fill="#73d0f2"/>
+      <path fill="none" stroke="#141926" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M24 21v13m-6-6 6 6 6-6"/>
+    </svg>
+    <div><h1>Secure Folders Update</h1><p class="sub">Official update page · by PMSV Induwara</p></div>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <div class="top">
+      <div><p class="sub">Latest version</p><p class="version" id="version">–</p></div>
+      <span class="badge" id="badge">Checking…</span>
+    </div>
+    <p class="notes" id="notes"></p>
+    <a class="btn" id="zip" download>Download update</a>
+    <a class="btn alt" id="exe" download>Download Windows setup (.exe)</a>
+    <code id="hash"></code>
+  </section>
+
+  <section class="card">
+    <h2>How to update</h2>
+    <ol>
+      <li><b>Inside the app:</b> open Software Info → Update and press <b>Check and install</b>. The app downloads, checks and installs it, then restarts.</li>
+      <li><b>From a browser:</b> download the ZIP here, then in the app choose <b>Install downloaded ZIP…</b> and pick it. You don't need to extract it.</li>
+      <li>Your folders and passwords are not changed. A backup first is still a good idea.</li>
+    </ol>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const installed = new URLSearchParams(location.search).get("installed");
+const parts = v => String(v).split(".").map(Number);
+const newer = (a, b) => {
+  const x = parts(a), y = parts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  }
+  return false;
+};
+function badge(text, kind) { $("badge").textContent = text; $("badge").className = "badge " + (kind || ""); }
+function button(id, url) {
+  if (typeof url === "string" && url.startsWith("https://")) { $(id).href = url; $(id).style.display = "block"; }
+}
+fetch("version.json", { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(signed => {
+    // The app verifies the signature; this page only displays the details.
+    const info = JSON.parse(signed.data);
+    $("version").textContent = info.version;
+    $("notes").textContent = info.notes || "";
+    if (installed && !newer(info.version, installed)) {
+      badge("You're up to date", "ok");
+      return;
+    }
+    badge(installed ? "Update available for " + installed : "Available", "new");
+    button("zip", info.zip_url);
+    button("exe", info.url);
+    if (info.zip_sha256) $("hash").textContent = "SHA-256: " + info.zip_sha256;
+  })
+  .catch(error => {
+    badge(error.message === "404" ? "No update yet" : "Couldn't load");
+    $("notes").textContent = error.message === "404"
+      ? "No update has been published yet. Please check again later."
+      : "Check your internet connection and reload the page.";
+  });
+</script>
+</body>
+</html>
